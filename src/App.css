@@ -1,8 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@100;200;300;400;500;600;700&family=Roboto+Slab:wght@100..900&display=swap");
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap');
 @font-face {
     font-family: DS-Digital;
     src: url('../DS-DIGIB.TTF') format('truetype');
+    font-display: swap;
 }
 html {
     direction: rtl;
@@ -108,6 +107,7 @@ img {
     width: 40%;
     padding: 1rem;
     place-self: center;
+    margin-bottom: 6.5rem;
 }
 .money_container p{
     text-align: center;
@@ -243,7 +243,7 @@ width: fit-content;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: 1.5rem;
-    margin: 1.5rem auto;
+    margin: 1.5rem auto 6.5rem;
     padding: 1rem;
 
 }

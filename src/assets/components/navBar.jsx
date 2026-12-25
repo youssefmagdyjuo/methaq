@@ -1,15 +1,35 @@
 // 'use client'
-import React from 'react'
-import {Link} from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-export default function navBar() {
-        // const [selctor, setSelctor] = useState(false)
+const BASE_URL = import.meta.env.BASE_URL;
+
+export default function NavBar() {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+
+    const handleLocationClick = () => {
+        const toggleSelecters = () => {
+            const selecters = document.querySelector('.selecters');
+            if (selecters) {
+                selecters.classList.toggle('selecter_active');
+                selecters.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        };
+
+        if (pathname !== '/') {
+            navigate('/');
+            setTimeout(toggleSelecters, 100);
+        } else {
+            toggleSelecters();
+        }
+    };
+
     return (
         <div className='navbar'>
             <Link to={'/azkar'}>
             <div className='nav_elment_container'>
                 <div className='kbla'>
-                        <img src='/imgs/kbla.png' alt='icon' />
+                        <img src={`${BASE_URL}imgs/kbla.webp`} alt='أذكار' />
                 </div>
                 <h4>
                 أذكار
@@ -19,7 +39,7 @@ export default function navBar() {
             <Link to={'/zakah'}>
                 <div className='nav_elment_container'>
                 <div className='zakaah'>
-                        <img src='/imgs/zakah.png' alt='icon' />
+                        <img src={`${BASE_URL}imgs/zakah.webp`} alt='الزكاة' />
                 </div>
                 <h4>الزكاة</h4>
                 </div>
@@ -27,7 +47,7 @@ export default function navBar() {
             <Link to={'/'}>
             <div className='nav_elment_container'>
                 <div className='home'>
-                        <img src='/imgs/home.png' alt='icon' />
+                        <img src={`${BASE_URL}imgs/home.webp`} alt='الرئيسية' />
                 </div>
                 <h4>
                 الرئيسية
@@ -37,21 +57,16 @@ export default function navBar() {
             <Link to={'/sbha'}>
             <div className='nav_elment_container'>
                 <div className='sbha'>
-                        <img src='/imgs/sbha.png' alt='icon' />
+                        <img src={`${BASE_URL}imgs/sbha.webp`} alt='السبحة' />
                 </div>
                 <h4>
                 السبحة
                 </h4>
             </div>
             </Link>
-            <div className='nav_elment_container'
-            onClick={()=>{
-                document.querySelector('.selecters').classList.toggle('selecter_active')
-            }}
-            >
-
+            <div className='nav_elment_container' onClick={handleLocationClick}>
                 <div className='location'>
-                <img src='/imgs/location.png' alt='icon' />
+                <img src={`${BASE_URL}imgs/location.webp`} alt='الموقع' />
                 </div>
                 <h4>
                 الموقع

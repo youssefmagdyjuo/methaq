@@ -1,62 +1,75 @@
 'use client'
-import React, { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import  azkarData from '../components/azkar.json'
+import azkarData from '../components/azkar.json'
+import Notfound from './notfound'
+
 export default function AzkarDetils() {
     const { zekrId } = useParams()
-    const zekr = azkarData.find((z)=>{
-        return z.id == parseInt(zekrId)
-    })
-    // array includes objects ...every object has a count and id(card)
-    const all_Count_And_Id = zekr.content.map((z) => ({
-        count: z.count,
-        id: z.id
-    }))
-    const [all_count, setAll_count] = useState(all_Count_And_Id)
-    
-    function changeCount(id) {
-        const updatedCounts = all_count.map((z) => {
-            if (z.id === id) {
-                if(z.count == 1) {
-                    document.getElementsByClassName('count')[id].style.color = '#999'
-                    return { ...z, count: z.count - 1 }
-                }
-                else if(z.count > 1) {
-                    return { ...z, count: z.count - 1 }
-                }
-                
-            }
+    const zekr = azkarData.find((z) => z.id === parseInt(zekrId, 10))
 
-            return z
-        })
-        setAll_count(updatedCounts)
+    // array includes objects ...every object has a count and id(card)
+    const [all_count, setAll_count] = useState(() =>
+        zekr
+            ? zekr.content.map((z) => ({
+                  count: z.count,
+                  id: z.id,
+              }))
+            : []
+    )
+
+    useEffect(() => {
+        if (zekr) {
+            setAll_count(
+                zekr.content.map((z) => ({
+                    count: z.count,
+                    id: z.id,
+                }))
+            )
+        }
+    }, [zekr])
+
+    if (!zekr) {
+        return <Notfound />
     }
+
+    function changeCount(id) {
+        setAll_count((prev) =>
+            prev.map((z) => {
+                if (z.id === id && z.count > 0) {
+                    return { ...z, count: z.count - 1 }
+                }
+                return z
+            })
+        )
+    }
+
     return (
         <div className='zekr_detils_container'>
-            {/* {count} */}
             <h1 className='title'>{zekr.title}</h1>
             <div className='cards_countainer'>
                 {
-                    zekr.content.map((zekr,index) => {
+                    zekr.content.map((item, index) => {
+                        const currentCount = all_count[index]?.count ?? item.count
                         return (
-                            <div key={index} className="card">
-                                <div className="count"
-                                onClick={()=>{
-                                    changeCount(zekr.id)
-                                }}
+                            <div key={item.id} className="card">
+                                <div
+                                    className="count"
+                                    style={currentCount === 0 ? { color: '#999' } : undefined}
+                                    onClick={() => {
+                                        changeCount(item.id)
+                                    }}
                                 >
-                                    {all_count[zekr.id].count<10?`0${all_count[zekr.id].count}`:all_count[zekr.id].count}
+                                    {currentCount < 10 ? `0${currentCount}` : currentCount}
                                 </div>
                                 <div className="content">
-                                    <h5>
-                                        {zekr.start}
-                                    </h5>
-                                    <p>
-                                        {zekr.text}
-                                    </p>
-                                    <small className="description">
-                                        {zekr.description}
-                                    </small>
+                                    {item.start && <h5>{item.start}</h5>}
+                                    <p>{item.text}</p>
+                                    {item.description && (
+                                        <small className="description">
+                                            {item.description}
+                                        </small>
+                                    )}
                                 </div>
                             </div>
                         )

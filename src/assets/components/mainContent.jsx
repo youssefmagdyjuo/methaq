@@ -1,6 +1,5 @@
 "use client";
 import data from "./data.json";
-import Stack from "@mui/material/Stack";
 import "./mainContent.css";
 import Prayer from "./prayer";
 import { useEffect, useState } from "react";
@@ -9,25 +8,34 @@ import moment from "moment";
 import "moment/dist/locale/ar-ma";
 moment.locale("ar-ma");
 // import Kebla from './kebla';
+
+const BASE_URL = import.meta.env.BASE_URL;
+const API_URL = `https://api.opencagedata.com/geocode/v1/json?`;
+const apiKey = "9a1b3d0f87a24eb486288bbceae2bb9d";
+
+const allPryers = [
+    { nameEn: "Fajr", nameAr: "الفجر" },
+    { nameEn: "Sunrise", nameAr: "الشروق" },
+    { nameEn: "Dhuhr", nameAr: "الظهر" },
+    { nameEn: "Asr", nameAr: "العصر" },
+    { nameEn: "Maghrib", nameAr: "المغرب" },
+    { nameEn: "Isha", nameAr: "العشاء" },
+];
+
+const cleanTime = (timeStr) => (timeStr ? String(timeStr).split(" ")[0] : "00:00");
+const pad2 = (n) => String(Math.max(0, Math.floor(n))).padStart(2, "0");
+
 export default function MainContent() {
     /*====================== ALL STATUS ====================  */
-    // Location
-    const [location, setLocation] = useState({
-        lat: null,
-        lon: null,
-        address: "",
-        city: "",
-        country: "",
-    });
     // Country
     const [country, setcountry] = useState({
-        countryEn: "",
-        countryAr: "",
+        countryEn: "eg",
+        countryAr: "مصر",
     });
     // City
     const [city, setCity] = useState({
-        nameAr: "",
-        nameEn: "",
+        nameAr: "القاهرة",
+        nameEn: "Cairo",
     });
     // Timer as GUI line
     const [theDiff_between_2prayer, setTheDiff_between_2prayer] = useState(0);
@@ -57,267 +65,295 @@ export default function MainContent() {
         Maghrib: "00:00",
         Isha: "00:00",
     });
-    // Time state -> not used
-    // const [time, setTime] = useState(null)
     // Current date as meladi
-    const [toDay, setToDay] = useState("");
+    const [toDay, setToDay] = useState(() => moment().format("Do MMM YYYY"));
     // Current date as hgry
     const [hgry, setHgry] = useState({});
     // Timer
-    const [timer, setTimer] = useState("");
+    const [timer, setTimer] = useState("00 : 00 : 00");
     // Next prayer
     const [nexPrayerIndex, setNextPrayerIndex] = useState(0);
-    // Last prayer
-    const [lastPrayerIndex, setLastPrayerIndex] = useState(0);
-    /*====================== ALL PRAYERS ====================  */
-    const allPryers = [
-        { nameEn: "Fajr", nameAr: "الفجر" },
-        { nameEn: "Sunrise", nameAr: "الشروق" },
-        { nameEn: "Dhuhr", nameAr: "الظهر" },
-        { nameEn: "Asr", nameAr: "العصر" },
-        { nameEn: "Maghrib", nameAr: "المغرب" },
-        { nameEn: "Isha", nameAr: "العشاء" },
-    ];
+
     /*====================== GET LOCATION ====================  */
     const myData = data; // get data from json file AS array of objects
-    const API_URL = `https://api.opencagedata.com/geocode/v1/json?`;
-    const apiKey = "9a1b3d0f87a24eb486288bbceae2bb9d";
+
     // get long and lat
     useEffect(() => {
+        let isMounted = true;
+
+        const fetchLocation = async (lat, lon) => {
+            try {
+                const response = await axios.get(
+                    `${API_URL}q=${lat}+${lon}&key=${apiKey}`
+                );
+                const result = response.data?.results?.[0];
+                if (!result?.components || !isMounted) return;
+
+                const components = result.components;
+                const iso = (components.country_code || "").toLowerCase();
+                const countryName = components.country || "";
+                const cityName =
+                    components.city ||
+                    components.town ||
+                    components.state ||
+                    components.county ||
+                    "";
+
+                // search for user's location in myData array
+                const user_location_object = myData.find(
+                    (c) => c.countryEn.toLowerCase() === iso
+                );
+
+                // if location is't included in myData array put info in english
+                if (!user_location_object) {
+                    if (iso && cityName) {
+                        setcountry({ countryEn: iso, countryAr: countryName || iso });
+                        setCity({ nameEn: cityName, nameAr: cityName });
+                    }
+                }
+                // if location is included in myData array
+                else {
+                    setcountry({
+                        countryEn: user_location_object.countryEn,
+                        countryAr: user_location_object.countryAr,
+                    });
+                    set_avaliblcities(user_location_object.cities);
+                    const city_curentOpject = user_location_object.cities.find(
+                        (item) => item.nameEn.toLowerCase() === cityName.toLowerCase()
+                    );
+                    if (city_curentOpject) {
+                        setCity({
+                            nameEn: city_curentOpject.nameEn,
+                            nameAr: city_curentOpject.nameAr,
+                        });
+                    } else if (cityName) {
+                        setCity({ nameEn: cityName, nameAr: cityName });
+                    } else {
+                        setCity({
+                            nameEn: user_location_object.capetal.nameEn,
+                            nameAr: user_location_object.capetal.nameAr,
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching location name:", error);
+            }
+        };
+
         if ("geolocation" in navigator) {
             navigator.geolocation.getCurrentPosition(
                 (position) => {
                     const { latitude, longitude } = position.coords;
-                    setLocation((prev) => ({ ...prev, lat: latitude, lon: longitude }));
                     fetchLocation(latitude, longitude);
                 },
-                (error) => console.error("Error getting location:", error)
+                (error) => console.error("Error getting location:", error),
+                { timeout: 8000 }
             );
-        } else {
-            console.log("Geolocation is not supported by this browser.");
         }
-    }, []);
-    // get location by long and lat
-    const fetchLocation = async (lat, lon) => {
-        try {
-            const response = await axios.get(
-                `${API_URL}q=${lat}+${lon}&key=${apiKey}`
-            );
-            const formattedAddress =
-                response.data.results[0]?.formatted || "Location not found";
-            const iso = response.data.results[0].components.country_code;
-            const country = response.data.results[0].components.country;
-            const cityName = response.data.results[0].components.city;
-            setLocation((prev) => ({
-                ...prev,
-                address: formattedAddress,
-                country: iso,
-                city: cityName,
-            }));
-            // search for user's location in myData array
-            const user_location_object = myData.find((c) => {
-                return c.countryEn == iso;
-            });
-            // if location is't included in myData array put info in english
-            if (user_location_object == undefined) {
-                setcountry({ ...country, countryEn: iso, countryAr: country });
-                setCity({ nameEn: cityName, nameAr: cityName });
-            }
-            // if location is included in myData array
-            else {
-                setcountry({
-                    ...country,
-                    countryEn: user_location_object.countryEn,
-                    countryAr: user_location_object.countryAr,
-                });
-                set_avaliblcities(user_location_object.cities);
-                const city_curentOpject = avaliblcities.find((city) => {
-                    return city.nameEn == cityName;
-                });
-                if (city_curentOpject == undefined) {
-                    setCity({ nameEn: cityName, nameAr: cityName });
-                }
-                // if city is included in cities array
-                else {
-                    setCity({
-                        nameEn: city_curentOpject.nameEn,
-                        nameAr: city_curentOpject.nameAr,
-                    });
-                }
-            }
-        } catch (error) {
-            console.error("Error fetching location name:", error);
-        }
-    };
+
+        return () => {
+            isMounted = false;
+        };
+    }, [myData]);
+
     // handel coutry function
     const handelcoutry = (e) => {
         const country_curentOpject = myData.find((c) => {
-            return c.countryEn == e.target.value;
+            return c.countryEn === e.target.value;
         });
+        if (!country_curentOpject) return;
         setcountry({
-            ...country,
             countryEn: country_curentOpject.countryEn,
             countryAr: country_curentOpject.countryAr,
         });
         set_avaliblcities(country_curentOpject.cities);
         setCity({
-            ...city,
             nameEn: country_curentOpject.capetal.nameEn,
             nameAr: country_curentOpject.capetal.nameAr,
         });
     };
 
     // api request to get timings by city and country
-    const getTimings = async () => {
-        const respons = await axios.get(
-            `https://api.aladhan.com/v1/timingsByCity?country=${country.countryEn}&city=${city.nameEn}`
-        );
-        const data = respons.data.data;
-        // update stat after api respons
-        setTimings(data.timings);
-        const dateInHgry = {
-            day: data.date.hijri.day,
-            month: data.date.hijri.month.ar,
-            year: data.date.hijri.year,
-        };
-        setHgry(dateInHgry);
-    };
-    // api request by useEffect
     useEffect(() => {
+        if (!country.countryEn || !city.nameEn) return;
+        let isActive = true;
+
+        const getTimings = async () => {
+            try {
+                const respons = await axios.get(
+                    `https://api.aladhan.com/v1/timingsByCity?country=${encodeURIComponent(
+                        country.countryEn
+                    )}&city=${encodeURIComponent(city.nameEn)}`
+                );
+                if (!isActive) return;
+                const apiData = respons.data?.data;
+                if (!apiData?.timings) return;
+
+                // update state after api response
+                setTimings({
+                    Fajr: cleanTime(apiData.timings.Fajr),
+                    Sunrise: cleanTime(apiData.timings.Sunrise),
+                    Dhuhr: cleanTime(apiData.timings.Dhuhr),
+                    Asr: cleanTime(apiData.timings.Asr),
+                    Maghrib: cleanTime(apiData.timings.Maghrib),
+                    Isha: cleanTime(apiData.timings.Isha),
+                });
+                const dateInHgry = {
+                    day: apiData.date.hijri.day,
+                    month: apiData.date.hijri.month.ar,
+                    year: apiData.date.hijri.year,
+                };
+                setHgry(dateInHgry);
+            } catch (error) {
+                console.error("Error fetching prayer timings:", error);
+            }
+        };
+
         getTimings();
-    }, [city]);
+        return () => {
+            isActive = false;
+        };
+    }, [city.nameEn, country.countryEn]);
 
     // handle city function
     const handlCity = (e) => {
-        const city_curentOpject = avaliblcities.find((city) => {
-            return city.nameEn == e.target.value;
+        const city_curentOpject = avaliblcities.find((item) => {
+            return item.nameEn === e.target.value;
         });
-        setCity(city_curentOpject);
+        if (city_curentOpject) {
+            setCity(city_curentOpject);
+        }
     };
-    // useing timer
+
+    // using timer
     useEffect(() => {
-        let x = setInterval(() => {
-            setUpCountDownTimer();
-        }, 1000);
-        // refresh the time and day state
+        if (timings.Fajr === "00:00") return;
+
+        const setUpCountDownTimer = () => {
+            // time now
+            const momentNow = moment();
+
+            let nextPrayer = 0;
+            let lastPrayer = 5;
+            // check which the next prayer is
+            if (
+                momentNow.isAfter(moment(timings.Fajr, "HH:mm")) &&
+                momentNow.isBefore(moment(timings.Sunrise, "HH:mm"))
+            ) {
+                nextPrayer = 1;
+                lastPrayer = 0;
+            } else if (
+                momentNow.isAfter(moment(timings.Sunrise, "HH:mm")) &&
+                momentNow.isBefore(moment(timings.Dhuhr, "HH:mm"))
+            ) {
+                nextPrayer = 2;
+                lastPrayer = 1;
+            } else if (
+                momentNow.isAfter(moment(timings.Dhuhr, "HH:mm")) &&
+                momentNow.isBefore(moment(timings.Asr, "HH:mm"))
+            ) {
+                nextPrayer = 3;
+                lastPrayer = 2;
+            } else if (
+                momentNow.isAfter(moment(timings.Asr, "HH:mm")) &&
+                momentNow.isBefore(moment(timings.Maghrib, "HH:mm"))
+            ) {
+                nextPrayer = 4;
+                lastPrayer = 3;
+            } else if (
+                momentNow.isAfter(moment(timings.Maghrib, "HH:mm")) &&
+                momentNow.isBefore(moment(timings.Isha, "HH:mm"))
+            ) {
+                nextPrayer = 5;
+                lastPrayer = 4;
+            } else {
+                nextPrayer = 0;
+                lastPrayer = 5;
+            }
+            setNextPrayerIndex(nextPrayer);
+
+            // timer part with next prayer
+            const nextObject = allPryers[nextPrayer];
+            const nextPrayerTime = timings[nextObject.nameEn];
+            const nextPrayerTimeMoment = moment(nextPrayerTime, "HH:mm");
+            // الوقت المتبقي بين الوقت الحالي والصلاة القادمة
+            let remainingtTime = nextPrayerTimeMoment.diff(momentNow);
+            if (remainingtTime < 0) {
+                const midnigthDiff = moment("23:59:59", "HH:mm:ss").diff(momentNow);
+                const faher_midnigthDiff = nextPrayerTimeMoment.diff(
+                    moment("00:00:00", "HH:mm:ss")
+                );
+                remainingtTime = midnigthDiff + faher_midnigthDiff;
+            }
+            setTheDiff_between_now_and_nextprayer(remainingtTime);
+
+            // صيغة مفهومة
+            const duration_remainingtTime = moment.duration(remainingtTime);
+            setTimer(
+                `${pad2(duration_remainingtTime.seconds())} : ${pad2(
+                    duration_remainingtTime.minutes()
+                )} : ${pad2(duration_remainingtTime.hours())}`
+            );
+
+            // know what the last prayer is
+            const lastObject = allPryers[lastPrayer];
+            const lastPrayerTime = timings[lastObject.nameEn];
+            const lastPrayerTimeMoment = moment(lastPrayerTime, "HH:mm");
+            // الوقت المتبقي بين الصلاة السابقة والصلاة القادمة
+            let diff_time = nextPrayerTimeMoment.diff(lastPrayerTimeMoment);
+            if (diff_time < 0) {
+                const midnigthDiff = moment("23:59:59", "HH:mm:ss").diff(
+                    lastPrayerTimeMoment
+                );
+                const faher_midnigthDiff = nextPrayerTimeMoment.diff(
+                    moment("00:00:00", "HH:mm:ss")
+                );
+                diff_time = midnigthDiff + faher_midnigthDiff;
+            }
+            setTheDiff_between_2prayer(diff_time);
+        };
+
+        setUpCountDownTimer();
         const t = moment();
         setToDay(t.format("Do MMM YYYY"));
-        // setTime(t.format('hh:mm'))
+
+        const x = setInterval(() => {
+            setUpCountDownTimer();
+        }, 1000);
+
         return () => {
             clearInterval(x);
         };
     }, [timings]);
-    const setUpCountDownTimer = () => {
-        // time now
-        const momentNow = moment();
 
-        let nextPrayer = null;
-        let lastPrayer = null;
-        // cheack witch the next prayer is
-        if (
-            momentNow.isAfter(moment(timings.Fajr, "hh:mm")) &&
-            momentNow.isBefore(moment(timings.Sunrise, "hh:mm"))
-        ) {
-            nextPrayer = 1;
-            lastPrayer = 0;
-        } else if (
-            momentNow.isAfter(moment(timings.Sunrise, "hh:mm")) &&
-            momentNow.isBefore(moment(timings.Dhuhr, "hh:mm"))
-        ) {
-            nextPrayer = 2;
-            lastPrayer = 1;
-        } else if (
-            momentNow.isAfter(moment(timings.Dhuhr, "hh:mm")) &&
-            momentNow.isBefore(moment(timings.Asr, "hh:mm"))
-        ) {
-            nextPrayer = 3;
-            lastPrayer = 2;
-        } else if (
-            momentNow.isAfter(moment(timings.Asr, "hh:mm")) &&
-            momentNow.isBefore(moment(timings.Maghrib, "hh:mm"))
-        ) {
-            nextPrayer = 4;
-            lastPrayer = 3;
-        } else if (
-            momentNow.isAfter(moment(timings.Maghrib, "hh:mm")) &&
-            momentNow.isBefore(moment(timings.Isha, "hh:mm"))
-        ) {
-            nextPrayer = 5;
-            lastPrayer = 4;
-        } else {
-            nextPrayer = 0;
-            lastPrayer = 5;
-        }
-        setNextPrayerIndex(nextPrayer);
-        setLastPrayerIndex(lastPrayer);
-        // timer part with next pryer
-        // know what the next prayer is
-        const nextObject = allPryers[nextPrayer];
-        const nextPrayerTime = timings[nextObject.nameEn];
-        const nextPrayerTimeMoment = moment(nextPrayerTime, "hh:mm");
-        // الوقت المتبقي بين الوقت الحالي والصلاة القادمة
-        let remainingtTime = nextPrayerTimeMoment.diff(momentNow);
-        if (remainingtTime < 0) {
-            const midnigthDiff = moment("23:59:59", "hh:mm:ss").diff(momentNow);
-            const faher_midnigthDiff = nextPrayerTimeMoment.diff(
-                moment("00:00:00", "hh:mm:ss")
-            );
-            const totalDiff = midnigthDiff + faher_midnigthDiff;
-            remainingtTime = totalDiff;
-        }
-        // but the diff between now and next prayer as seconds in state to use it in GUI
-        setTheDiff_between_now_and_nextprayer(remainingtTime);
-        // صيغة مفهومة
-        const duration_remainingtTime = moment.duration(remainingtTime);
-        setTimer(
-            `${duration_remainingtTime.seconds()} : ${duration_remainingtTime.minutes()} : ${duration_remainingtTime.hours()}`
-        );
-        // know what the last prayer is
-        const lastObject = allPryers[lastPrayer];
-        const lastPrayerTime = timings[lastObject.nameEn];
-        const lastPrayerTimeMoment = moment(lastPrayerTime, "hh:mm");
-        // الوقت المتبقي بين الصلاة السابقة والصلاة القادمة
-        let diff_time = nextPrayerTimeMoment.diff(lastPrayerTimeMoment);
-        if (diff_time < 0) {
-            const midnigthDiff = moment("23:59:59", "hh:mm:ss").diff(
-                lastPrayerTimeMoment
-            );
-            const faher_midnigthDiff = nextPrayerTimeMoment.diff(
-                moment("00:00:00", "hh:mm:ss")
-            );
-            const totalDiff = midnigthDiff + faher_midnigthDiff;
-            diff_time = totalDiff;
-        }
-        // but the diff between last prayer and next prayer as seconds in state to use it in GUI
-        setTheDiff_between_2prayer(diff_time);
-    };
     useEffect(() => {
-        setTimer_GUI(
-            (theDiff_between_now_and_nextprayer / theDiff_between_2prayer) * 100
-        );
+        if (theDiff_between_2prayer > 0) {
+            const pct =
+                (theDiff_between_now_and_nextprayer / theDiff_between_2prayer) * 100;
+            setTimer_GUI(Math.min(100, Math.max(0, pct)));
+        }
     }, [theDiff_between_now_and_nextprayer, theDiff_between_2prayer]);
+
+    const closeSelecters = () => {
+        document.querySelector(".selecters")?.classList.remove("selecter_active");
+    };
+
     // ______________________________________________________Main Return_________________________________________________
     return (
         <div>
             {/* <Kebla /> */}
             <div className="mainContent_container">
                 {/*====================== HEADER ====================  */}
-                <section
-                    onClick={() => {
-                        document
-                            .querySelector(".selecters")
-                            .classList.remove("selecter_active");
-                    }}
-                    className="header"
-                >
+                <section onClick={closeSelecters} className="header">
                     {/*div->> date and location */}
                     <div className="header_rigth">
                         <div className="date">
                             <p>{toDay}</p> {/*date meladi */}
-                            {/* <p>{time}</p> */}
-                            <p>{`${hgry.day} ${hgry.month} ${hgry.year}`}</p>
+                            {hgry.day && (
+                                <p>{`${hgry.day} ${hgry.month} ${hgry.year}`}</p>
+                            )}
                         </div>
-                        {location.lat && location.lon ? (
+                        {country.countryAr && city.nameAr ? (
                             <h1>
                                 {country.countryAr} | {city.nameAr}
                             </h1>
@@ -343,39 +379,37 @@ export default function MainContent() {
                     </div>
                 </section>
                 {/*====================== PRAYER CARDS ====================  */}
-                <Stack
-                    onClick={() => {
-                        document
-                            .querySelector(".selecters")
-                            .classList.remove("selecter_active");
-                    }}
-                    className="cards"
-                >
-                    <Prayer time={timings.Fajr} name="الفجر" imge="./imgs/fgr.jpg" />
+                <div onClick={closeSelecters} className="cards">
+                    <Prayer time={timings.Fajr} name="الفجر" imge={`${BASE_URL}imgs/fgr.webp`} />
                     <Prayer
                         time={timings.Sunrise}
                         name="الشروق"
-                        imge="./imgs/Sunrise.jpg"
+                        imge={`${BASE_URL}imgs/Sunrise.webp`}
                     />
-                    <Prayer time={timings.Dhuhr} name="الظهر" imge="./imgs/duhr.jpg" />
-                    <Prayer time={timings.Asr} name="العصر" imge="./imgs/asr.jpg" />
-                    <Prayer time={timings.Maghrib} name="المغرب" imge="./imgs/mgrb.jpg" />
-                    <Prayer time={timings.Isha} name="العشاء" imge="./imgs/isha.jpg" />
-                </Stack>
+                    <Prayer time={timings.Dhuhr} name="الظهر" imge={`${BASE_URL}imgs/duhr.webp`} />
+                    <Prayer time={timings.Asr} name="العصر" imge={`${BASE_URL}imgs/asr.webp`} />
+                    <Prayer time={timings.Maghrib} name="المغرب" imge={`${BASE_URL}imgs/mgrb.webp`} />
+                    <Prayer time={timings.Isha} name="العشاء" imge={`${BASE_URL}imgs/isha.webp`} />
+                </div>
                 {/*====================== SELECTOR ====================  */}
                 <div className="selecters">
                     {/* choose your country*/}
                     <div>
                         <label className="select" htmlFor="country">
-                            <select id="country" required onChange={handelcoutry}>
-                                <option disabled selected value={country.countryEn}>
+                            <select
+                                id="country"
+                                required
+                                value={country.countryEn}
+                                onChange={handelcoutry}
+                            >
+                                <option disabled value="">
                                     البلد
                                 </option>
                                 {
                                     // create <option> to every country in array (myData)
-                                    myData.map((c, index) => {
+                                    myData.map((c) => {
                                         return (
-                                            <option key={index} value={c.countryEn}>
+                                            <option key={c.countryEn} value={c.countryEn}>
                                                 {c.countryAr}
                                             </option>
                                         );
@@ -395,16 +429,21 @@ export default function MainContent() {
                     {/* choose your city*/}
                     <div>
                         <label className="select" htmlFor="city">
-                            <select id="city" required onChange={handlCity}>
-                                <option disabled selected value={city.nameEn}>
+                            <select
+                                id="city"
+                                required
+                                value={city.nameEn}
+                                onChange={handlCity}
+                            >
+                                <option disabled value="">
                                     المدينة
                                 </option>
                                 {
                                     // create <option> to every city in all cities array (avaliblcities)
-                                    avaliblcities.map((city, index) => {
+                                    avaliblcities.map((item) => {
                                         return (
-                                            <option key={index} value={city.nameEn}>
-                                                {city.nameAr}
+                                            <option key={item.nameEn} value={item.nameEn}>
+                                                {item.nameAr}
                                             </option>
                                         );
                                     })
@@ -414,11 +453,6 @@ export default function MainContent() {
                                 <use xlinkHref="#select-arrow-down" />
                             </svg>
                         </label>
-                        <svg className="sprites">
-                            <symbol id="select-arrow-down" viewBox="0 0 10 6">
-                                <polyline points="1 1 5 5 9 1" />
-                            </symbol>
-                        </svg>
                     </div>
                 </div>
             </div>
