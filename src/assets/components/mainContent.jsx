@@ -5,13 +5,10 @@ import Prayer from "./prayer";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import moment from "moment";
-import "moment/dist/locale/ar-ma";
-moment.locale("ar-ma");
 // import Kebla from './kebla';
 
 const BASE_URL = import.meta.env.BASE_URL;
-const API_URL = `https://api.opencagedata.com/geocode/v1/json?`;
-const apiKey = "9a1b3d0f87a24eb486288bbceae2bb9d";
+const GEOCODE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client";
 
 const allPryers = [
     { nameEn: "Fajr", nameAr: "الفجر" },
@@ -25,8 +22,47 @@ const allPryers = [
 const cleanTime = (timeStr) => (timeStr ? String(timeStr).split(" ")[0] : "00:00");
 const pad2 = (n) => String(Math.max(0, Math.floor(n))).padStart(2, "0");
 
+const formatArabicDate = (date, timeZone) => {
+    try {
+        return new Intl.DateTimeFormat("ar-EG", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            numberingSystem: "latn",
+            ...(timeZone ? { timeZone } : {}),
+        }).format(date);
+    } catch {
+        return new Intl.DateTimeFormat("ar-EG", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            numberingSystem: "latn",
+        }).format(date);
+    }
+};
+
+const getMomentInTimeZone = (timeZone) => {
+    if (!timeZone) return moment();
+    try {
+        const timeStr = new Intl.DateTimeFormat("en-GB", {
+            timeZone,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23",
+        })
+            .format(new Date())
+            .replace(/^24:/, "00:");
+        return moment(timeStr, "HH:mm:ss");
+    } catch {
+        return moment();
+    }
+};
+
 export default function MainContent() {
     /*====================== ALL STATUS ====================  */
+    // Exact GPS coordinates when detected automatically
+    const [coords, setCoords] = useState(null);
     // Country
     const [country, setcountry] = useState({
         countryEn: "eg",
@@ -37,6 +73,8 @@ export default function MainContent() {
         nameAr: "القاهرة",
         nameEn: "Cairo",
     });
+    // Selected city timezone from Aladhan API
+    const [timeZone, setTimeZone] = useState(null);
     // Timer as GUI line
     const [theDiff_between_2prayer, setTheDiff_between_2prayer] = useState(0);
     const [
@@ -66,7 +104,7 @@ export default function MainContent() {
         Isha: "00:00",
     });
     // Current date as meladi
-    const [toDay, setToDay] = useState(() => moment().format("Do MMM YYYY"));
+    const [toDay, setToDay] = useState(() => formatArabicDate(new Date()));
     // Current date as hgry
     const [hgry, setHgry] = useState({});
     // Timer
@@ -77,58 +115,81 @@ export default function MainContent() {
     /*====================== GET LOCATION ====================  */
     const myData = data; // get data from json file AS array of objects
 
-    // get long and lat
+    // Detect location via browser GPS with free BigDataCloud reverse geocoding & IP fallback
     useEffect(() => {
         let isMounted = true;
 
         const fetchLocation = async (lat, lon) => {
             try {
-                const response = await axios.get(
-                    `${API_URL}q=${lat}+${lon}&key=${apiKey}`
-                );
-                const result = response.data?.results?.[0];
-                if (!result?.components || !isMounted) return;
+                const coordQuery =
+                    lat != null && lon != null
+                        ? `latitude=${lat}&longitude=${lon}&`
+                        : "";
+                const [enRes, arRes] = await Promise.all([
+                    axios.get(`${GEOCODE_URL}?${coordQuery}localityLanguage=en`),
+                    axios.get(`${GEOCODE_URL}?${coordQuery}localityLanguage=ar`),
+                ]);
+                if (!isMounted) return;
 
-                const components = result.components;
-                const iso = (components.country_code || "").toLowerCase();
-                const countryName = components.country || "";
-                const cityName =
-                    components.city ||
-                    components.town ||
-                    components.state ||
-                    components.county ||
-                    "";
+                const enData = enRes.data || {};
+                const arData = arRes.data || {};
+
+                if (lat == null && lon == null && enData.latitude != null && enData.longitude != null) {
+                    setCoords({ lat: enData.latitude, lon: enData.longitude });
+                }
+
+                const iso = (enData.countryCode || "").toLowerCase();
+                const countryNameAr = arData.countryName || enData.countryName || "";
+                const cityNameEn =
+                    enData.city || enData.locality || enData.principalSubdivision || "";
+                const cityNameAr =
+                    arData.city || arData.locality || arData.principalSubdivision || cityNameEn;
+
+                if (!iso && !cityNameEn) return;
 
                 // search for user's location in myData array
                 const user_location_object = myData.find(
                     (c) => c.countryEn.toLowerCase() === iso
                 );
 
-                // if location is't included in myData array put info in english
+                // if location isn't included in myData array
                 if (!user_location_object) {
-                    if (iso && cityName) {
-                        setcountry({ countryEn: iso, countryAr: countryName || iso });
-                        setCity({ nameEn: cityName, nameAr: cityName });
+                    if (iso && cityNameEn) {
+                        setcountry({ countryEn: iso, countryAr: countryNameAr || iso });
+                        setCity({ nameEn: cityNameEn, nameAr: cityNameAr || cityNameEn });
+                        set_avaliblcities([{ nameEn: cityNameEn, nameAr: cityNameAr || cityNameEn }]);
                     }
-                }
-                // if location is included in myData array
-                else {
+                } else {
                     setcountry({
                         countryEn: user_location_object.countryEn,
                         countryAr: user_location_object.countryAr,
                     });
-                    set_avaliblcities(user_location_object.cities);
+
+                    const normalizedEn = cityNameEn.toLowerCase();
+                    const normalizedAr = cityNameAr.replace(/^محافظة\s+/, "").trim();
+
                     const city_curentOpject = user_location_object.cities.find(
-                        (item) => item.nameEn.toLowerCase() === cityName.toLowerCase()
+                        (item) =>
+                            item.nameEn.toLowerCase() === normalizedEn ||
+                            normalizedEn.includes(item.nameEn.toLowerCase()) ||
+                            item.nameAr === normalizedAr
                     );
+
                     if (city_curentOpject) {
+                        set_avaliblcities(user_location_object.cities);
                         setCity({
                             nameEn: city_curentOpject.nameEn,
                             nameAr: city_curentOpject.nameAr,
                         });
-                    } else if (cityName) {
-                        setCity({ nameEn: cityName, nameAr: cityName });
+                    } else if (cityNameEn) {
+                        const detectedCity = {
+                            nameEn: cityNameEn,
+                            nameAr: normalizedAr || cityNameEn,
+                        };
+                        set_avaliblcities([detectedCity, ...user_location_object.cities]);
+                        setCity(detectedCity);
                     } else {
+                        set_avaliblcities(user_location_object.cities);
                         setCity({
                             nameEn: user_location_object.capetal.nameEn,
                             nameAr: user_location_object.capetal.nameAr,
@@ -144,11 +205,19 @@ export default function MainContent() {
             navigator.geolocation.getCurrentPosition(
                 (position) => {
                     const { latitude, longitude } = position.coords;
+                    if (isMounted) {
+                        setCoords({ lat: latitude, lon: longitude });
+                    }
                     fetchLocation(latitude, longitude);
                 },
-                (error) => console.error("Error getting location:", error),
-                { timeout: 8000 }
+                () => {
+                    // Fallback to IP-based location if user denies GPS or it times out
+                    fetchLocation(null, null);
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
             );
+        } else {
+            fetchLocation(null, null);
         }
 
         return () => {
@@ -162,6 +231,7 @@ export default function MainContent() {
             return c.countryEn === e.target.value;
         });
         if (!country_curentOpject) return;
+        setCoords(null);
         setcountry({
             countryEn: country_curentOpject.countryEn,
             countryAr: country_curentOpject.countryAr,
@@ -173,18 +243,23 @@ export default function MainContent() {
         });
     };
 
-    // api request to get timings by city and country
+    const todayStr = moment().format("DD-MM-YYYY");
+    const timingsUrl = coords
+        ? `https://api.aladhan.com/v1/timings/${todayStr}?latitude=${coords.lat}&longitude=${coords.lon}`
+        : country.countryEn && city.nameEn
+        ? `https://api.aladhan.com/v1/timingsByCity/${todayStr}?country=${encodeURIComponent(
+              country.countryEn
+          )}&city=${encodeURIComponent(city.nameEn)}`
+        : null;
+
+    // api request to get timings by coordinates (when GPS detected) or by city/country
     useEffect(() => {
-        if (!country.countryEn || !city.nameEn) return;
+        if (!timingsUrl) return;
         let isActive = true;
 
         const getTimings = async () => {
             try {
-                const respons = await axios.get(
-                    `https://api.aladhan.com/v1/timingsByCity?country=${encodeURIComponent(
-                        country.countryEn
-                    )}&city=${encodeURIComponent(city.nameEn)}`
-                );
+                const respons = await axios.get(timingsUrl);
                 if (!isActive) return;
                 const apiData = respons.data?.data;
                 if (!apiData?.timings) return;
@@ -198,6 +273,10 @@ export default function MainContent() {
                     Maghrib: cleanTime(apiData.timings.Maghrib),
                     Isha: cleanTime(apiData.timings.Isha),
                 });
+                const tz = apiData.meta?.timezone || null;
+                setTimeZone(tz);
+                setToDay(formatArabicDate(new Date(), tz));
+
                 const dateInHgry = {
                     day: apiData.date.hijri.day,
                     month: apiData.date.hijri.month.ar,
@@ -213,7 +292,7 @@ export default function MainContent() {
         return () => {
             isActive = false;
         };
-    }, [city.nameEn, country.countryEn]);
+    }, [timingsUrl]);
 
     // handle city function
     const handlCity = (e) => {
@@ -221,6 +300,7 @@ export default function MainContent() {
             return item.nameEn === e.target.value;
         });
         if (city_curentOpject) {
+            setCoords(null);
             setCity(city_curentOpject);
         }
     };
@@ -230,8 +310,8 @@ export default function MainContent() {
         if (timings.Fajr === "00:00") return;
 
         const setUpCountDownTimer = () => {
-            // time now
-            const momentNow = moment();
+            // time now in the selected city's timezone
+            const momentNow = getMomentInTimeZone(timeZone);
 
             let nextPrayer = 0;
             let lastPrayer = 5;
@@ -314,8 +394,7 @@ export default function MainContent() {
         };
 
         setUpCountDownTimer();
-        const t = moment();
-        setToDay(t.format("Do MMM YYYY"));
+        setToDay(formatArabicDate(new Date(), timeZone));
 
         const x = setInterval(() => {
             setUpCountDownTimer();
@@ -324,7 +403,7 @@ export default function MainContent() {
         return () => {
             clearInterval(x);
         };
-    }, [timings]);
+    }, [timings, timeZone]);
 
     useEffect(() => {
         if (theDiff_between_2prayer > 0) {
