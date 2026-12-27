@@ -336,4 +336,44 @@ padding-bottom: 0.5rem;
     /* margin-bottom: 1rem ; */
 }
 
+/* _____________________________PWA install banner________________  */
+.pwa_install_banner {
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 2rem;
+    background: rgba(27, 105, 158, 0.85);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 0 10px 0 #ffffff52;
+    color: #fff;
+    font-size: 0.9rem;
+}
+.pwa_install_btn {
+    background: #fff;
+    color: #1b699e;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.85rem;
+    border-radius: 1.5rem;
+    cursor: pointer;
+}
+.pwa_close_btn {
+    background: transparent;
+    color: #fff;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.25rem;
+}
+.pwa_ios_tip {
+    font-size: 0.85rem;
+    padding: 0 0.25rem;
+}
+
 
