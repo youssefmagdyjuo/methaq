@@ -5,8 +5,8 @@ import { copyFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 
-const isNetlify = process.env.NETLIFY === 'true'
-const base = isNetlify ? '/' : '/methaq/'
+const isGhPages = process.env.GH_PAGES === 'true'
+const base = isGhPages ? '/methaq/' : '/'
 
 // https://vite.dev/config/
 export default defineConfig({
