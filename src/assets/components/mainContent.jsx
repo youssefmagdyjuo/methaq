@@ -417,6 +417,17 @@ export default function MainContent() {
         document.querySelector(".selecters")?.classList.remove("selecter_active");
     };
 
+    const handleToggleSelecters = (e) => {
+        e.stopPropagation();
+        const selecters = document.querySelector(".selecters");
+        if (selecters) {
+            selecters.classList.toggle("selecter_active");
+            if (window.innerWidth > 600) {
+                selecters.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+    };
+
     // ______________________________________________________Main Return_________________________________________________
     return (
         <div>
@@ -432,13 +443,28 @@ export default function MainContent() {
                                 <p>{`${hgry.day} ${hgry.month} ${hgry.year}`}</p>
                             )}
                         </div>
-                        {country.countryAr && city.nameAr ? (
-                            <h1>
-                                {country.countryAr} | {city.nameAr}
-                            </h1>
-                        ) : (
-                            <h1>جارٍ تحديد موقعك...</h1>
-                        )}
+                        <div className="location_row">
+                            {country.countryAr && city.nameAr ? (
+                                <h1>
+                                    {country.countryAr} | {city.nameAr}
+                                </h1>
+                            ) : (
+                                <h1>جارٍ تحديد موقعك...</h1>
+                            )}
+                            <button
+                                type="button"
+                                className="location_btn"
+                                onClick={handleToggleSelecters}
+                                title="تحديد الموقع"
+                            >
+                                <img
+                                    src={`${BASE_URL}imgs/location.webp`}
+                                    alt=""
+                                    className="location_btn_icon"
+                                />
+                                <span>تحديد الموقع</span>
+                            </button>
+                        </div>
                     </div>
                     {/*div->> next prayer and timer */}
                     <div className="header_left">

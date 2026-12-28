@@ -47,6 +47,44 @@ h2 {
     font-size: 3rem;
 }
 
+.location_row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.location_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #ffffff1f;
+    color: #fff;
+    border: 1px solid #ffffff45;
+    box-shadow: 0 0 10px 0 #ffffff42;
+    backdrop-filter: blur(12px);
+    padding: 0.4rem 0.85rem;
+    border-radius: 2rem;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.25s;
+    user-select: none;
+}
+
+.location_btn:hover {
+    background: #ffffff33;
+    transform: translateY(-1px);
+}
+
+.location_btn_icon {
+    width: 1.2rem;
+    height: 1.2rem;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
 .date {
     display: flex;
     align-items: center;
@@ -92,10 +130,23 @@ h2 {
 
 .prayerTime {
     font-weight: 600;
-    font-size: 4.7rem;
+    font-size: clamp(2.4rem, 3.6vw, 4.2rem);
     margin: 0;
+    padding: 0 0.35rem 0.5rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.25rem;
+    white-space: nowrap;
     text-align: center;
     text-shadow: 2px 1px 7px rgba(0, 255, 255, 0.269);
+}
+
+.prayerPeriod {
+    font-size: 0.26em;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    opacity: 0.9;
 }
 
 .select {
@@ -231,6 +282,16 @@ h2 {
         font-size: 1.5rem !important;
     }
 
+    .location_row {
+        justify-content: center;
+        gap: 0.55rem;
+    }
+
+    .location_btn {
+        font-size: 0.85rem;
+        padding: 0.3rem 0.7rem;
+    }
+
     .header_rigth {
         /* height: fit-content; */
     }
@@ -290,7 +351,12 @@ h2 {
         margin-bottom: 2rem !important;
     }
     .cards h1{
-        font-size: 1.7rem;
+        font-size: 1.55rem;
+        padding-bottom: 0;
+    }
+
+    .prayerPeriod {
+        font-size: 0.42em;
     }
 
     .prayerCard {
