@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { copyFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import process from 'node:process'
+
+const isNetlify = process.env.NETLIFY === 'true'
+const base = isNetlify ? '/' : '/methaq/'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,14 +24,14 @@ export default defineConfig({
         'imgs/*.webp',
       ],
       manifest: {
-        id: '/methaq/',
+        id: base,
         name: 'ميثاق - Methaq',
         short_name: 'ميثاق',
         description: 'منصة إسلامية لمواقيت الصلاة والأذكار وحاسبة الزكاة والسبحة',
         lang: 'ar',
         dir: 'rtl',
-        start_url: '/methaq/',
-        scope: '/methaq/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         background_color: '#1b699e',
         theme_color: '#1b699e',
@@ -54,7 +58,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,webp,ttf,TTF,woff2}'],
-        navigateFallback: '/methaq/index.html',
+        navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -109,5 +113,5 @@ export default defineConfig({
       },
     },
   ],
-  base: '/methaq/',
+  base,
 })
