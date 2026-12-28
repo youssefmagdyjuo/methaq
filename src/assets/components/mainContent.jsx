@@ -455,14 +455,14 @@ export default function MainContent() {
                                 type="button"
                                 className="location_btn"
                                 onClick={handleToggleSelecters}
+                                aria-label="تحديد الموقع"
                                 title="تحديد الموقع"
                             >
                                 <img
                                     src={`${BASE_URL}imgs/location.webp`}
-                                    alt=""
+                                    alt="تحديد الموقع"
                                     className="location_btn_icon"
                                 />
-                                <span>تحديد الموقع</span>
                             </button>
                         </div>
                     </div>

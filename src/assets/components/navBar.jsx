@@ -13,7 +13,7 @@ export default function NavBar() {
             <div className='navbar'>
                 <Link to={'/azkar'}>
                     <div className='nav_elment_container'>
-                        <div className='kbla'>
+                        <div className='azkar_icon'>
                             <img src={`${BASE_URL}imgs/azkar.webp`} alt='أذكار' />
                         </div>
                         <h4>أذكار</h4>

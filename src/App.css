@@ -46,6 +46,9 @@ color: #111;
 .nav_elment_container h4{
     margin: 0;
 }
+.nav_elment_container .azkar_icon{
+    width: 2.55rem;
+}
 .nav_elment_container .kbla{
     width: 2rem;
 }
