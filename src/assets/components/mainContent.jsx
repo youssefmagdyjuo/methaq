@@ -5,6 +5,7 @@ import Prayer from "./prayer";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import moment from "moment";
+import { logVisitOnce } from "../utils/visitLogger";
 // import Kebla from './kebla';
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -140,12 +141,30 @@ export default function MainContent() {
 
                 const iso = (enData.countryCode || "").toLowerCase();
                 const countryNameAr = arData.countryName || enData.countryName || "";
+                const governorateAr = (
+                    arData.principalSubdivision ||
+                    enData.principalSubdivision ||
+                    ""
+                )
+                    .replace(/^محافظة\s+/, "")
+                    .trim();
                 const cityNameEn =
                     enData.city || enData.locality || enData.principalSubdivision || "";
                 const cityNameAr =
                     arData.city || arData.locality || arData.principalSubdivision || cityNameEn;
 
                 if (!iso && !cityNameEn) return;
+
+                // Log visitor location once per device/browser for analytics
+                logVisitOnce({
+                    country: countryNameAr || iso.toUpperCase(),
+                    countryCode: iso,
+                    governorate: governorateAr || cityNameAr.replace(/^محافظة\s+/, "").trim(),
+                    city: cityNameAr.replace(/^محافظة\s+/, "").trim(),
+                    lat: lat ?? enData.latitude ?? null,
+                    lon: lon ?? enData.longitude ?? null,
+                    source: lat != null && lon != null ? "GPS" : "IP",
+                });
 
                 // search for user's location in myData array
                 const user_location_object = myData.find(
